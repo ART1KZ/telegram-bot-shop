@@ -1,46 +1,49 @@
-import { createServer } from 'node:http';
-
 import { config } from './config.js';
+import { createBot } from './bot.js';
+import { connectDatabase, disconnectDatabase } from './db/prisma.js';
 
-const server = createServer((_req, res) => {
-  res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-  res.end(
-    JSON.stringify({
-      status: 'ok',
-      service: config.APP_NAME,
-      env: config.NODE_ENV,
-    }),
-  );
-});
+const bot = createBot();
 
-server.listen(config.PORT, config.HOST);
+const start = async (): Promise<void> => {
+  await connectDatabase();
 
-const shutdown = (signal: NodeJS.Signals): void => {
-  console.warn(`[shutdown] received ${signal}, closing server...`);
-
-  server.close((error) => {
-    if (error) {
-      console.error('[shutdown] close failed:', error);
-      process.exitCode = 1;
-    }
-    process.exit();
+  bot.catch((error) => {
+    console.error('[bot] uncaught bot error:', error.error);
   });
 
-  setTimeout(() => {
-    console.error('[shutdown] force exit after timeout');
-    process.exit(1);
-  }, 10_000).unref();
+  await bot.start({
+    allowed_updates: ['message', 'callback_query'],
+    onStart: (botInfo) => {
+      console.warn(`[startup] bot @${botInfo.username} started (${config.NODE_ENV})`);
+    },
+  });
 };
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+let shuttingDown = false;
 
-process.on('uncaughtException', (error) => {
-  console.error('[fatal] uncaughtException:', error);
+const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
+  if (shuttingDown) {
+    return;
+  }
+
+  shuttingDown = true;
+  console.warn(`[shutdown] received ${signal}, stopping bot...`);
+
+  await bot.stop();
+  await disconnectDatabase();
+  process.exit(0);
+};
+
+void start().catch(async (error: unknown) => {
+  console.error('[startup] failed to start bot:', error);
+  await disconnectDatabase();
   process.exit(1);
 });
 
-process.on('unhandledRejection', (reason) => {
-  console.error('[fatal] unhandledRejection:', reason);
-  process.exit(1);
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
 });

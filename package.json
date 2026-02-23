@@ -1,12 +1,8 @@
 {
-  "name": "my-node-project-template",
+  "name": "shop-telegram-bot",
   "version": "1.0.0",
-  "description": "Node.js + TypeScript project template",
+  "description": "Telegram bot shop with grammY, Prisma and SQLite",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/ART1KZ/my-node-project-template"
-  },
   "license": "ISC",
   "author": "",
   "type": "module",
@@ -19,9 +15,13 @@
   "scripts": {
     "setup": "npm ci && npm run env:sync && npm run check",
     "setup:latest": "npm run deps:update && npm run env:sync",
+    "bootstrap:windows": "powershell -ExecutionPolicy Bypass -File scripts/bootstrap-windows.ps1",
+    "bootstrap:server": "bash scripts/bootstrap-server.sh",
     "dev": "tsx watch -r dotenv/config src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node -r dotenv/config dist/index.js",
+    "prisma:generate": "prisma generate",
+    "prisma:push": "prisma db push",
     "env:sync": "node scripts/setup.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
@@ -43,12 +43,17 @@
     "eslint-plugin-n": "^17.24.0",
     "globals": "^17.3.0",
     "prettier": "^3.8.1",
+    "prisma": "^6.15.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.56.0"
   },
   "dependencies": {
+    "@grammyjs/conversations": "^2.1.0",
+    "@grammyjs/router": "^2.0.0",
+    "@prisma/client": "^6.15.0",
     "dotenv": "^17.3.1",
+    "grammy": "^1.38.3",
     "zod": "^4.3.6"
   }
 }

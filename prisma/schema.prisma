@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               BigInt  @id
+  username         String?
+  balance          Float   @default(0)
+  hasAcceptedRules Boolean @default(false) @map("has_accepted_rules")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  purchases        Purchase[]
+  invoices         CryptoInvoice[]
+  sbpTopupRequests SbpTopUpRequest[]
+  promoActivations PromoCodeActivation[]
+
+  @@map("users")
+}
+
+model Admin {
+  id         Int      @id @default(autoincrement())
+  telegramId BigInt   @unique @map("telegram_id")
+  addedBy    BigInt   @map("added_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([telegramId])
+  @@map("admins")
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  products  Product[]
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("categories")
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  categoryId  Int      @map("category_id")
+  name        String
+  price       Float
+  description String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  stock    Stock[]
+  purchases Purchase[]
+
+  @@index([categoryId])
+  @@unique([categoryId, name])
+  @@map("products")
+}
+
+model Stock {
+  id        Int      @id @default(autoincrement())
+  productId Int      @map("product_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("stock")
+}
+
+model PromoCode {
+  id              Int      @id @default(autoincrement())
+  code            String   @unique
+  amount          Float
+  activationsLeft Int      @map("activations_left")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  activations PromoCodeActivation[]
+
+  @@map("promo_codes")
+}
+
+model PromoCodeActivation {
+  id          Int      @id @default(autoincrement())
+  promoCodeId Int      @map("promo_code_id")
+  userId      BigInt   @map("user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  promoCode PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([promoCodeId, userId])
+  @@index([userId])
+  @@map("promo_code_activations")
+}
+
+model Purchase {
+  id        Int      @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  productId Int      @map("product_id")
+  price     Float
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([productId])
+  @@map("purchases")
+}
+
+model CryptoInvoice {
+  id         Int                @id @default(autoincrement())
+  userId     BigInt             @map("user_id")
+  invoiceId  Int                @unique @map("invoice_id")
+  amount     Float
+  status     CryptoInvoiceStatus @default(PENDING)
+  paidAt     DateTime?          @map("paid_at")
+  createdAt  DateTime           @default(now()) @map("created_at")
+  updatedAt  DateTime           @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("crypto_invoices")
+}
+
+model SbpTopUpRequest {
+  id              Int              @id @default(autoincrement())
+  userId          BigInt           @map("user_id")
+  screenshotFileId String          @map("screenshot_file_id")
+  status          SbpTopUpStatus   @default(PENDING)
+  amount          Float?
+  approvedBy      BigInt?          @map("approved_by")
+  rejectedBy      BigInt?          @map("rejected_by")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@map("sbp_topup_requests")
+}
+
+enum CryptoInvoiceStatus {
+  PENDING
+  PAID
+  EXPIRED
+}
+
+enum SbpTopUpStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
