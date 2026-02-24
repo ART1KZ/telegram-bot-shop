@@ -1,6 +1,24 @@
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaClient } from '@prisma/client';
 
-export const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL is not set');
+}
+
+const normalizedDatabaseUrl =
+  databaseUrl.startsWith('file:./') && !databaseUrl.startsWith('file:./prisma/')
+    ? `file:./prisma/${databaseUrl.slice('file:./'.length)}`
+    : databaseUrl;
+
+const adapter = new PrismaBetterSqlite3(
+  { url: normalizedDatabaseUrl },
+  // Keep old Prisma SQLite timestamp format to avoid data compatibility issues.
+  { timestampFormat: 'unixepoch-ms' },
+);
+
+export const prisma = new PrismaClient({ adapter });
 
 const bootstrapSql = `
 PRAGMA foreign_keys = ON;
@@ -116,7 +134,14 @@ CREATE INDEX IF NOT EXISTS sbp_topup_requests_status_idx ON sbp_topup_requests(s
 `;
 
 const ensureDatabaseSchema = async (): Promise<void> => {
-  await prisma.$executeRawUnsafe(bootstrapSql);
+  const statements = bootstrapSql
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0);
+
+  for (const statement of statements) {
+    await prisma.$executeRawUnsafe(statement);
+  }
 };
 
 export const connectDatabase = async (): Promise<void> => {
